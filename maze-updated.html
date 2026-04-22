@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;700&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #a2cde4;
+    font-family: 'Gaegu', 'Noto Sans KR', cursive;
+    overflow-x: hidden;
+  }
+
+  #page-wrap {
+    min-height: 100vh;
+    background: linear-gradient(180deg, #acd8f0 0%, #c8e6f5 18%, #ddeef8 36%, #eef5f8 55%, #f2ebe0 72%, #eddcc8 85%, #e8d0b0 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+
+  .cloud {
+    position: absolute;
+    pointer-events: none;
+    animation: floatCloud linear infinite;
+  }
+  @keyframes floatCloud {
+    from { transform: translateX(0px); }
+    to   { transform: translateX(110px); }
+  }
+
+  #top-scene {
+    width: 100%;
+    max-width: 700px;
+    height: 110px;
+    display: block;
+    flex-shrink: 0;
+  }
+
+  #game-title {
+    font-family: 'Gaegu', cursive;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #3a5a2a;
+    text-shadow: 2px 3px 0px rgba(255,255,255,0.5);
+    margin: 4px 0 6px;
+    position: relative;
+    z-index: 2;
+  }
+  #game-title .accent { color: #d45a2a; }
+
+  #hud-panel {
+    background: rgba(255,251,232,0.93);
+    border: 2.5px solid #e8c870;
+    border-radius: 18px;
+    padding: 6px 24px;
+    display: flex;
+    gap: 22px;
+    margin-bottom: 8px;
+    box-shadow: 0 3px 10px rgba(200,160,48,0.18), inset 0 1px 0 #fff;
+    position: relative;
+    z-index: 2;
+  }
+  #hud-panel span { font-size: 15px; color: #5a3a10; }
+  #hud-panel strong.bad  { color: #c83020; }
+  #hud-panel strong.good { color: #2a7a2a; }
+
+  .volume-row {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 6px;
+    font-size: 14px; color: #3a5a2a;
+    position: relative; z-index: 2;
+  }
+  .volume-row input[type=range] { width: 90px; accent-color: #e8a030; cursor: pointer; }
+  .volume-row span { color: #b86820; font-weight: 700; min-width: 34px; }
+
+  #canvas-wrap {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(90,58,16,0.25), inset 0 2px 8px rgba(255,255,255,0.5);
+    border: 4px solid #e8c870;
+    z-index: 2;
+  }
+  #maze-canvas { display: block; image-rendering: pixelated; }
+
+  #win-overlay {
+    display: none; position: absolute; inset: 0;
+    background: rgba(255,248,220,0.93);
+    align-items: center; justify-content: center; flex-direction: column;
+    font-family: 'Gaegu', cursive;
+    border-radius: 12px;
+  }
+  #win-overlay .win-title {
+    font-size: 34px; color: #d45a2a; font-weight: 700;
+    animation: popIn 0.4s cubic-bezier(.36,1.5,.5,1) both;
+  }
+  @keyframes popIn {
+    from { transform: scale(0.5); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+  #win-overlay .win-sub { font-size: 16px; margin-top: 8px; color: #7a5a20; }
+  #win-overlay button {
+    margin-top: 16px; padding: 10px 28px;
+    font-size: 17px; font-family: 'Gaegu', cursive;
+    cursor: pointer;
+    border: 3px solid #e8a030;
+    background: #fff8dc;
+    color: #7a4010;
+    border-radius: 50px;
+    box-shadow: 0 4px 0 rgba(200,128,16,0.25);
+    transition: all 0.15s;
+  }
+  #win-overlay button:hover {
+    background: #ffe8a0;
+    transform: translateY(-2px);
+  }
+
+  #status-msg {
+    font-size: 16px; font-weight: 700; min-height: 24px;
+    margin-top: 8px;
+    font-family: 'Gaegu', cursive;
+    position: relative; z-index: 2;
+    text-shadow: 1px 1px 0 rgba(255,255,255,0.5);
+  }
+
+  #instructions {
+    font-size: 13px; color: #3a6a2a;
+    margin-top: 4px; text-align: center;
+    font-family: 'Gaegu', cursive;
+    position: relative; z-index: 2;
+  }
+
+  #bottom-scene {
+    width: 100%;
+    max-width: 700px;
+    height: 130px;
+    display: block;
+    margin-top: 10px;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div id="page-wrap">
+
+  <!-- 구름 -->
+  <svg class="cloud" style="top:14px;left:20px;animation-duration:20s;" width="90" height="38" viewBox="0 0 90 38">
+    <ellipse cx="45" cy="28" rx="40" ry="14" fill="white" opacity="0.9"/>
+    <ellipse cx="30" cy="22" rx="22" ry="16" fill="white" opacity="0.9"/>
+    <ellipse cx="58" cy="20" rx="18" ry="14" fill="white" opacity="0.9"/>
+  </svg>
+  <svg class="cloud" style="top:6px;left:210px;animation-duration:28s;animation-delay:-10s;" width="70" height="30" viewBox="0 0 70 30">
+    <ellipse cx="35" cy="22" rx="30" ry="10" fill="white" opacity="0.85"/>
+    <ellipse cx="22" cy="17" rx="17" ry="12" fill="white" opacity="0.85"/>
+    <ellipse cx="48" cy="16" rx="14" ry="11" fill="white" opacity="0.85"/>
+  </svg>
+  <svg class="cloud" style="top:20px;right:40px;animation-duration:24s;animation-delay:-6s;" width="80" height="34" viewBox="0 0 80 34">
+    <ellipse cx="40" cy="25" rx="35" ry="12" fill="white" opacity="0.8"/>
+    <ellipse cx="26" cy="19" rx="20" ry="14" fill="white" opacity="0.8"/>
+    <ellipse cx="54" cy="17" rx="16" ry="12" fill="white" opacity="0.8"/>
+  </svg>
+
+  <!-- 상단 경치 -->
+  <svg id="top-scene" viewBox="0 0 700 110" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg">
+    <!-- 태양 광선 -->
+    <g opacity="0.35" stroke="#ffe060" stroke-width="2.5" stroke-linecap="round">
+      <line x1="88" y1="30" x2="88" y2="4"/>
+      <line x1="88" y1="30" x2="88" y2="56"/>
+      <line x1="88" y1="30" x2="62" y2="30"/>
+      <line x1="88" y1="30" x2="114" y2="30"/>
+      <line x1="88" y1="30" x2="70" y2="12"/>
+      <line x1="88" y1="30" x2="106" y2="48"/>
+      <line x1="88" y1="30" x2="70" y2="48"/>
+      <line x1="88" y1="30" x2="106" y2="12"/>
+    </g>
+    <!-- 태양 -->
+    <circle cx="88" cy="30" r="22" fill="#ffe570" opacity="0.5"/>
+    <circle cx="88" cy="30" r="17" fill="#ffd930" opacity="0.75"/>
+    <circle cx="88" cy="30" r="12" fill="#ffcc10"/>
+  </svg>
+
+  <!-- 타이틀 -->
+  <div id="game-title">🌟 <span class="accent">미로</span> 탈출 🌟</div>
+
+  <!-- 볼륨 -->
+  <div class="volume-row">
+    🎵 볼륨:
+    <input type="range" id="vol-slider" min="0" max="1" step="0.05" value="0.28">
+    <span id="vol-display">28%</span>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud-panel">
+    <span>🧱 충돌: <strong class="bad" id="hits">0</strong></span>
+    <span>⚠️ 위험: <strong class="bad" id="dangers">0</strong></span>
+    <span>✨ 안전: <strong class="good" id="safes">0</strong></span>
+  </div>
+
+  <!-- 캔버스 -->
+  <div id="canvas-wrap">
+    <canvas id="maze-canvas" width="600" height="600" tabindex="0"></canvas>
+    <div id="win-overlay">
+      <div class="win-title">🎉 탈출 성공! 🎉</div>
+      <div class="win-sub">충돌 <span id="final-hits">0</span>회 · 위험 <span id="final-dangers">0</span>회</div>
+      <button onclick="initGame()">🔄 다시 시작</button>
+    </div>
+  </div>
+
+  <div id="status-msg"></div>
+  <div id="instructions">🎮 방향키 또는 WASD · ⚠️ 크림색 구간 조심 · 🏁 출구: 우하단</div>
+
+  <!-- 하단 경치 -->
+  <svg id="bottom-scene" viewBox="0 0 700 130" preserveAspectRatio="xMidYMin meet" xmlns="http://www.w3.org/2000/svg">
+    <!-- 하늘 베이지 바닥 -->
+    <rect x="0" y="80" width="700" height="50" fill="#e8d5b0" rx="0"/>
+
+    <!-- 점자블록 (노란 보도블록) -->
+    <rect x="0" y="80" width="700" height="14" fill="#f0c84a" opacity="0.6"/>
+    <!-- 점자 돌기들 -->
+    <g fill="#d4a820" opacity="0.7">
+      <circle cx="30"  cy="87" r="2.5"/><circle cx="50"  cy="87" r="2.5"/><circle cx="70"  cy="87" r="2.5"/>
+      <circle cx="90"  cy="87" r="2.5"/><circle cx="110" cy="87" r="2.5"/><circle cx="130" cy="87" r="2.5"/>
+      <circle cx="150" cy="87" r="2.5"/><circle cx="170" cy="87" r="2.5"/><circle cx="190" cy="87" r="2.5"/>
+      <circle cx="210" cy="87" r="2.5"/><circle cx="230" cy="87" r="2.5"/><circle cx="250" cy="87" r="2.5"/>
+      <circle cx="270" cy="87" r="2.5"/><circle cx="290" cy="87" r="2.5"/><circle cx="310" cy="87" r="2.5"/>
+      <circle cx="330" cy="87" r="2.5"/><circle cx="350" cy="87" r="2.5"/><circle cx="370" cy="87" r="2.5"/>
+      <circle cx="390" cy="87" r="2.5"/><circle cx="410" cy="87" r="2.5"/><circle cx="430" cy="87" r="2.5"/>
+      <circle cx="450" cy="87" r="2.5"/><circle cx="470" cy="87" r="2.5"/><circle cx="490" cy="87" r="2.5"/>
+      <circle cx="510" cy="87" r="2.5"/><circle cx="530" cy="87" r="2.5"/><circle cx="550" cy="87" r="2.5"/>
+      <circle cx="570" cy="87" r="2.5"/><circle cx="590" cy="87" r="2.5"/><circle cx="610" cy="87" r="2.5"/>
+      <circle cx="630" cy="87" r="2.5"/><circle cx="650" cy="87" r="2.5"/><circle cx="670" cy="87" r="2.5"/>
+    </g>
+
+    <!-- 왼쪽 배경 건물들 (파란 계열) -->
+    <rect x="30"  y="10" width="38" height="72" fill="#7aaec8" rx="2" opacity="0.7"/>
+    <rect x="32"  y="14" width="8"  height="8"  fill="#aad4ea" rx="1" opacity="0.8"/>
+    <rect x="44"  y="14" width="8"  height="8"  fill="#aad4ea" rx="1" opacity="0.8"/>
+    <rect x="56"  y="14" width="8"  height="8"  fill="#aad4ea" rx="1" opacity="0.8"/>
+    <rect x="32"  y="28" width="8"  height="8"  fill="#aad4ea" rx="1" opacity="0.8"/>
+    <rect x="44"  y="28" width="8"  height="8"  fill="#aad4ea" rx="1" opacity="0.8"/>
+    <rect x="56"  y="28" width="8"  height="8"  fill="#aad4ea" rx="1" opacity="0.8"/>
+    <rect x="32"  y="42" width="8"  height="8"  fill="#aad4ea" rx="1" opacity="0.8"/>
+    <rect x="44"  y="42" width="8"  height="8"  fill="#aad4ea" rx="1" opacity="0.8"/>
+
+    <rect x="75"  y="24" width="28" height="58" fill="#8ab8d0" rx="2" opacity="0.65"/>
+    <rect x="78"  y="28" width="6"  height="6"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="88"  y="28" width="6"  height="6"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="78"  y="40" width="6"  height="6"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="88"  y="40" width="6"  height="6"  fill="#c0dff0" rx="1" opacity="0.8"/>
+
+    <!-- 중앙 좌측 건물 (노란 포인트) -->
+    <rect x="110" y="4"  width="55" height="78" fill="#e8c870" rx="3" opacity="0.85"/>
+    <rect x="113" y="8"  width="10" height="10" fill="#fff8dc" rx="1"/>
+    <rect x="127" y="8"  width="10" height="10" fill="#fff8dc" rx="1"/>
+    <rect x="141" y="8"  width="10" height="10" fill="#fff8dc" rx="1"/>
+    <rect x="113" y="24" width="10" height="10" fill="#fff8dc" rx="1"/>
+    <rect x="127" y="24" width="10" height="10" fill="#fff8dc" rx="1"/>
+    <rect x="141" y="24" width="10" height="10" fill="#fff8dc" rx="1"/>
+    <rect x="113" y="40" width="10" height="10" fill="#fff8dc" rx="1"/>
+    <rect x="127" y="40" width="10" height="10" fill="#fff8dc" rx="1"/>
+    <rect x="141" y="40" width="10" height="10" fill="#fff8dc" rx="1"/>
+    <!-- 노란 건물 입구 -->
+    <rect x="122" y="58" width="21" height="24" fill="#c8a020" rx="3"/>
+    <rect x="124" y="60" width="17" height="20" fill="#8b6010" rx="2"/>
+
+    <!-- 지하철 입구 (중앙) -->
+    <g transform="translate(195,18)">
+      <!-- 캐노피 -->
+      <rect x="0" y="20" width="80" height="48" fill="#5a8ab0" rx="4"/>
+      <polygon points="-6,20 40,0 86,20" fill="#e8b840"/>
+      <!-- 입구 아치 -->
+      <rect x="20" y="30" width="40" height="38" fill="#2a4a6a" rx="4"/>
+      <rect x="22" y="32" width="36" height="34" fill="#1a3050" rx="3"/>
+      <!-- 계단 표시 -->
+      <rect x="27" y="48" width="26" height="4" fill="#4a7a9a" rx="1"/>
+      <rect x="30" y="54" width="20" height="4" fill="#4a7a9a" rx="1"/>
+      <!-- 지하철 표지 -->
+      <circle cx="40" cy="22" r="8" fill="#3a78c8"/>
+      <text x="40" y="26" text-anchor="middle" font-size="9" fill="white" font-weight="bold" font-family="sans-serif">M</text>
+    </g>
+
+    <!-- 엘리베이터 (우측) -->
+    <g transform="translate(560,8)">
+      <rect x="0" y="0" width="44" height="74" fill="#d0c8b8" rx="3"/>
+      <rect x="4" y="4" width="36" height="56" fill="#e8e0d0" rx="2"/>
+      <!-- 엘리베이터 문 -->
+      <rect x="6" y="6" width="16" height="52" fill="#b8c8d8" rx="1"/>
+      <rect x="24" y="6" width="16" height="52" fill="#b8c8d8" rx="1"/>
+      <!-- 문 틈 -->
+      <line x1="22" y1="6" x2="22" y2="58" stroke="#888" stroke-width="1.5"/>
+      <!-- 버튼 패널 -->
+      <rect x="16" y="62" width="12" height="8" fill="#c8b890" rx="1"/>
+      <circle cx="20" cy="65" r="2" fill="#3a8a3a"/>
+      <circle cx="26" cy="65" r="2" fill="#c84020"/>
+      <!-- 위아래 화살표 표시 -->
+      <polygon points="22,10 18,16 26,16" fill="#f0c840" opacity="0.9"/>
+      <polygon points="22,50 18,44 26,44" fill="#f0c840" opacity="0.9"/>
+    </g>
+
+    <!-- 오른쪽 배경 고층빌딩 -->
+    <rect x="618" y="0"  width="36" height="82" fill="#7aaec8" rx="2" opacity="0.7"/>
+    <rect x="621" y="4"  width="7"  height="7"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="632" y="4"  width="7"  height="7"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="643" y="4"  width="7"  height="7"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="621" y="17" width="7"  height="7"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="632" y="17" width="7"  height="7"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="643" y="17" width="7"  height="7"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="621" y="30" width="7"  height="7"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="632" y="30" width="7"  height="7"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="643" y="30" width="7"  height="7"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="621" y="43" width="7"  height="7"  fill="#fff8dc" rx="1" opacity="0.9"/>
+    <rect x="632" y="43" width="7"  height="7"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="643" y="43" width="7"  height="7"  fill="#c0dff0" rx="1" opacity="0.8"/>
+
+    <rect x="660" y="16" width="28" height="66" fill="#8ab0c8" rx="2" opacity="0.65"/>
+    <rect x="663" y="20" width="6"  height="6"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="673" y="20" width="6"  height="6"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="663" y="32" width="6"  height="6"  fill="#c0dff0" rx="1" opacity="0.8"/>
+    <rect x="673" y="32" width="6"  height="6"  fill="#c0dff0" rx="1" opacity="0.8"/>
+
+    <!-- 가로등 -->
+    <g transform="translate(170,36)">
+      <rect x="4" y="0" width="3" height="46" fill="#7a8898" rx="1"/>
+      <path d="M5,6 Q5,-4 16,-4 Q22,-4 22,4" fill="none" stroke="#7a8898" stroke-width="2.5"/>
+      <ellipse cx="22" cy="4" rx="7" ry="4" fill="#ffe890" opacity="0.9"/>
+    </g>
+    <g transform="translate(504,40)">
+      <rect x="4" y="0" width="3" height="42" fill="#7a8898" rx="1"/>
+      <path d="M5,6 Q5,-4 16,-4 Q22,-4 22,4" fill="none" stroke="#7a8898" stroke-width="2.5"/>
+      <ellipse cx="22" cy="4" rx="7" ry="4" fill="#ffe890" opacity="0.9"/>
+    </g>
+
+    <!-- 새 (하늘에) -->
+    <g fill="none" stroke="#5a7a9a" stroke-width="1.5" opacity="0.6">
+      <path d="M460,14 Q464,10 468,14"/>
+      <path d="M476,10 Q480,6 484,10"/>
+      <path d="M148,18 Q152,14 156,18"/>
+    </g>
+
+    <!-- 바닥 그림자/경계 -->
+    <rect x="0" y="94" width="700" height="36" fill="#ddc898" opacity="0.6"/>
+  </svg>
+
+</div>
+
+<script>
+const canvas = document.getElementById('maze-canvas');
+const ctx = canvas.getContext('2d');
+const CELL = 40, COLS = 15, ROWS = 15;
+
+let masterVolume = 0.28;
+const volSlider = document.getElementById('vol-slider');
+const volDisplay = document.getElementById('vol-display');
+volSlider.addEventListener('input', () => {
+  masterVolume = parseFloat(volSlider.value);
+  volDisplay.textContent = Math.round(masterVolume * 100) + '%';
+});
+
+const mazeGrid = [
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,0,0,0,1,0,0,0,1,0,0,0,0,0,1],
+  [1,0,1,0,1,0,1,0,1,0,1,1,1,0,1],
+  [1,0,1,0,0,0,1,0,0,0,1,0,0,0,1],
+  [1,0,1,1,1,0,1,1,1,1,1,0,1,1,1],
+  [1,0,0,0,1,0,0,0,0,0,0,0,0,0,1],
+  [1,1,1,0,1,1,1,0,1,1,1,1,1,0,1],
+  [1,0,0,0,0,0,1,0,0,0,0,0,1,0,1],
+  [1,0,1,1,1,0,1,1,1,1,1,0,1,0,1],
+  [1,0,1,0,0,0,0,0,0,0,1,0,0,0,1],
+  [1,0,1,0,1,1,1,1,1,0,1,1,1,0,1],
+  [1,0,0,0,1,0,0,0,1,0,0,0,0,0,1],
+  [1,1,1,0,1,0,1,0,1,0,1,1,1,1,1],
+  [1,0,0,0,0,0,1,0,0,0,0,0,0,0,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,0,1],
+];
+
+const dangerZones = [
+  {col:2,row:1},{col:5,row:2},{col:9,row:1},
+  {col:3,row:3},{col:7,row:3},{col:11,row:3},
+  {col:1,row:5},{col:5,row:5},{col:9,row:5},{col:13,row:5},
+  {col:3,row:7},{col:7,row:7},{col:11,row:7},
+  {col:1,row:9},{col:5,row:9},{col:9,row:9},
+  {col:3,row:11},{col:7,row:11},{col:11,row:11},
+  {col:5,row:13},{col:9,row:13},{col:13,row:13},
+  {col:2,row:13},{col:12,row:11},
+];
+
+function isDanger(col, row) {
+  return dangerZones.some(d => d.col===col && d.row===row);
+}
+
+let gridCol=1, gridRow=1;
+let px=1*CELL+CELL/2, py=1*CELL+CELL/2;
+let tx=px, ty=py;
+
+const SPEED_NORMAL = 5.5;
+const SPEED_SLOW   = 0.5;
+let moving=false, targetCol=1, targetRow=1;
+let hitCount=0, dangerCount=0, safeCount=0;
+let shakeX=0, shakeY=0, shakeMag=0, shakeDirX=1, shakeDirY=1;
+let impactFlash=0, slowTimer=0, msgTimer=0;
+let frameId=null, audioCtx=null, gameOver=false, pulseFrame=0;
+
+const keysDown={};
+const KEY_MAP={
+  ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0],
+  w:[0,-1], s:[0,1], a:[-1,0], d:[1,0]
+};
+document.addEventListener('keydown', e => { if(KEY_MAP[e.key]){ e.preventDefault(); keysDown[e.key]=true; }});
+document.addEventListener('keyup',   e => { keysDown[e.key]=false; });
+function getDir(){ for(const k of Object.keys(keysDown)){ if(keysDown[k]&&KEY_MAP[k]) return KEY_MAP[k]; } return null; }
+
+function getAC(){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); return audioCtx; }
+function v(b){ return b*masterVolume; }
+
+function playBoom(){
+  try{
+    const ac=getAC(),t=ac.currentTime;
+    const bufLen=ac.sampleRate*0.15,buf=ac.createBuffer(1,bufLen,ac.sampleRate),data=buf.getChannelData(0);
+    for(let i=0;i<bufLen;i++) data[i]=(Math.random()*2-1);
+    const noise=ac.createBufferSource(); noise.buffer=buf;
+    const ng=ac.createGain(); ng.gain.setValueAtTime(v(0.9),t); ng.gain.exponentialRampToValueAtTime(0.001,t+0.18);
+    const flt=ac.createBiquadFilter(); flt.type='lowpass'; flt.frequency.setValueAtTime(1800,t); flt.frequency.exponentialRampToValueAtTime(200,t+0.15);
+    noise.connect(flt); flt.connect(ng); ng.connect(ac.destination); noise.start(t); noise.stop(t+0.2);
+    const sub=ac.createOscillator(),sg=ac.createGain();
+    sub.connect(sg); sg.connect(ac.destination); sub.type='sine';
+    sub.frequency.setValueAtTime(90,t); sub.frequency.exponentialRampToValueAtTime(28,t+0.35);
+    sg.gain.setValueAtTime(v(0.7),t); sg.gain.exponentialRampToValueAtTime(0.001,t+0.4);
+    sub.start(t); sub.stop(t+0.4);
+  }catch(e){}
+}
+function playDanger(){
+  try{
+    const ac=getAC(),t=ac.currentTime;
+    const bufLen=ac.sampleRate*0.08,buf=ac.createBuffer(1,bufLen,ac.sampleRate),data=buf.getChannelData(0);
+    for(let i=0;i<bufLen;i++) data[i]=(Math.random()*2-1);
+    const noise=ac.createBufferSource(); noise.buffer=buf;
+    const ng=ac.createGain(); ng.gain.setValueAtTime(v(0.6),t); ng.gain.exponentialRampToValueAtTime(0.001,t+0.1);
+    const f=ac.createBiquadFilter(); f.type='bandpass'; f.frequency.value=600; f.Q.value=0.8;
+    noise.connect(f); f.connect(ng); ng.connect(ac.destination); noise.start(t); noise.stop(t+0.12);
+    [0.12,0.26].forEach(d=>{
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.connect(g); g.connect(ac.destination); o.type='sawtooth'; o.frequency.value=520;
+      g.gain.setValueAtTime(v(0.2),t+d); g.gain.exponentialRampToValueAtTime(0.001,t+d+0.09);
+      o.start(t+d); o.stop(t+d+0.1);
+    });
+  }catch(e){}
+}
+function playSlowWarn(){
+  try{
+    const ac=getAC(),o=ac.createOscillator(),g=ac.createGain();
+    o.connect(g); g.connect(ac.destination); o.type='sine';
+    o.frequency.setValueAtTime(200,ac.currentTime); o.frequency.linearRampToValueAtTime(60,ac.currentTime+1.4);
+    g.gain.setValueAtTime(v(0.18),ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+1.4);
+    o.start(); o.stop(ac.currentTime+1.4);
+  }catch(e){}
+}
+
+function showStatus(msg,color='#cc3322'){
+  const el=document.getElementById('status-msg');
+  el.textContent=msg; el.style.color=color; msgTimer=120;
+}
+function updateHUD(){
+  document.getElementById('hits').textContent=hitCount;
+  document.getElementById('dangers').textContent=dangerCount;
+  document.getElementById('safes').textContent=safeCount;
+}
+
+function drawMaze(){
+  ctx.clearRect(0,0,COLS*CELL,ROWS*CELL);
+  pulseFrame++;
+  const pulse=0.5+0.5*Math.sin(pulseFrame*0.07);
+
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const x=c*CELL, y=r*CELL;
+      if(mazeGrid[r][c]===1){
+        ctx.fillStyle='#f7ca6d';
+        ctx.fillRect(x,y,CELL,CELL);
+        ctx.fillStyle='rgba(255,255,255,0.30)';
+        ctx.fillRect(x,y,CELL,2); ctx.fillRect(x,y,2,CELL);
+        ctx.fillStyle='rgba(120,80,0,0.18)';
+        ctx.fillRect(x,y+CELL-2,CELL,2); ctx.fillRect(x+CELL-2,y,2,CELL);
+      } else if(isDanger(c,r)){
+        ctx.fillStyle='#fbf0d6';
+        ctx.fillRect(x,y,CELL,CELL);
+        const bAlpha=0.3+pulse*0.5;
+        ctx.strokeStyle=`rgba(200,120,40,${bAlpha})`;
+        ctx.lineWidth=2.5;
+        ctx.strokeRect(x+1.5,y+1.5,CELL-3,CELL-3);
+        ctx.fillStyle=`rgba(220,160,60,${0.18+pulse*0.18})`;
+        ctx.beginPath();
+        ctx.moveTo(x+CELL/2,y+5);
+        ctx.lineTo(x+CELL-5,y+CELL/2);
+        ctx.lineTo(x+CELL/2,y+CELL-5);
+        ctx.lineTo(x+5,y+CELL/2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle=`rgba(160,80,0,${0.7+pulse*0.3})`;
+        ctx.font='bold 13px Gaegu,cursive';
+        ctx.textAlign='center';
+        ctx.fillText('!',x+CELL/2,y+CELL/2+5);
+      } else {
+        ctx.fillStyle='#ffffff';
+        ctx.fillRect(x,y,CELL,CELL);
+        ctx.fillStyle='rgba(200,200,200,0.3)';
+        ctx.fillRect(x,y,CELL,1); ctx.fillRect(x,y,1,CELL);
+      }
+    }
+  }
+
+  const ex=13*CELL, ey=13*CELL;
+  const ep=0.6+0.4*Math.sin(pulseFrame*0.1);
+  ctx.fillStyle=`rgba(255,220,0,${0.75+ep*0.25})`;
+  ctx.fillRect(ex,ey,CELL,CELL);
+  ctx.fillStyle=`rgba(255,240,100,${ep*0.7})`;
+  ctx.fillRect(ex+4,ey+4,CELL-8,CELL-8);
+  ctx.fillStyle='#7a4800';
+  ctx.font='bold 11px Gaegu,cursive';
+  ctx.textAlign='center';
+  ctx.fillText('OUT',ex+CELL/2,ey+CELL/2+4);
+}
+
+function drawPlayer(){
+  if(shakeMag>0.5){
+    shakeDirX*=-1; shakeDirY=(Math.random()>0.5?1:-1);
+    shakeX=shakeDirX*shakeMag*(0.7+Math.random()*0.3);
+    shakeY=shakeDirY*shakeMag*(0.7+Math.random()*0.3);
+    shakeMag*=0.75;
+  } else { shakeX=0; shakeY=0; shakeMag=0; }
+
+  if(impactFlash>0){
+    const alpha=impactFlash/12;
+    ctx.fillStyle=`rgba(255,60,20,${alpha*0.4})`;
+    ctx.fillRect(0,0,COLS*CELL,ROWS*CELL);
+    impactFlash--;
+  }
+
+  ctx.save();
+  ctx.translate(shakeX,shakeY);
+
+  const isSlowed=slowTimer>0;
+  const glowColor=isSlowed?'136,85,221':'80,160,220';
+  const grd=ctx.createRadialGradient(px,py,2,px,py,CELL/2);
+  grd.addColorStop(0,`rgba(${glowColor},0.55)`);
+  grd.addColorStop(1,`rgba(${glowColor},0)`);
+  ctx.beginPath(); ctx.arc(px,py,CELL/2-1,0,Math.PI*2);
+  ctx.fillStyle=grd; ctx.fill();
+
+  ctx.beginPath(); ctx.arc(px,py,CELL/2-6,0,Math.PI*2);
+  ctx.fillStyle=isSlowed?'#9966dd':'#5aaae0';
+  ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,0.7)';
+  ctx.lineWidth=2; ctx.stroke();
+
+  ctx.font='bold 14px sans-serif';
+  ctx.textAlign='center';
+  ctx.fillStyle='#fff';
+  ctx.fillText(isSlowed?'🐢':'🐰',px,py+5);
+
+  ctx.restore();
+}
+
+function drawSlowOverlay(){
+  if(slowTimer<=0) return;
+  const alpha=Math.min(slowTimer/120,0.9)*0.18;
+  ctx.fillStyle=`rgba(100,40,200,${alpha})`;
+  ctx.fillRect(0,0,COLS*CELL,ROWS*CELL);
+  ctx.font='bold 11px Gaegu,cursive';
+  ctx.fillStyle=`rgba(160,100,255,${alpha*5})`;
+  ctx.textAlign='left';
+  ctx.fillText('🐢 속도 저하 중...',8,ROWS*CELL-8);
+}
+
+function onArrival(col,row){
+  if(isDanger(col,row)){
+    dangerCount++;
+    const roll=Math.random();
+    if(roll<0.35){ slowTimer=180; playSlowWarn(); showStatus('🌀 위험 — 극도로 느려집니다!','#9944ee'); }
+    else if(roll<0.7){ playDanger(); shakeMag=32; impactFlash=10; showStatus('💥 위험 구간 — 충격!','#cc4400'); }
+    else { playBoom(); shakeMag=40; impactFlash=14; slowTimer=220; showStatus('🔴 충격 + 극심한 속도 저하!','#bb1111'); }
+    updateHUD();
+  } else if(mazeGrid[row][col]===0){
+    if(slowTimer>0) slowTimer=Math.max(0,slowTimer-10);
+  }
+  if(col===13&&row===13){
+    gameOver=true;
+    cancelAnimationFrame(frameId);
+    document.getElementById('final-hits').textContent=hitCount;
+    document.getElementById('final-dangers').textContent=dangerCount;
+    document.getElementById('win-overlay').style.display='flex';
+  }
+}
+
+function gameLoop(){
+  if(!gameOver) frameId=requestAnimationFrame(gameLoop);
+  const speed=(slowTimer>0)?SPEED_SLOW:SPEED_NORMAL;
+
+  if(!moving){
+    if(slowTimer>0) slowTimer--;
+    const dir=getDir();
+    if(dir){
+      const nc=gridCol+dir[0],nr=gridRow+dir[1];
+      if(nc>=0&&nr>=0&&nc<COLS&&nr<ROWS){
+        if(mazeGrid[nr][nc]===1){ hitCount++; playBoom(); shakeMag=36; impactFlash=12; showStatus('🧱 벽 충돌!','#c84020'); updateHUD(); }
+        else { targetCol=nc; targetRow=nr; tx=nc*CELL+CELL/2; ty=nr*CELL+CELL/2; moving=true; }
+      }
+    }
+  }
+
+  if(moving){
+    if(slowTimer>0) slowTimer--;
+    const dx=tx-px,dy=ty-py,dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist<=speed+0.5){ px=tx; py=ty; gridCol=targetCol; gridRow=targetRow; moving=false; onArrival(gridCol,gridRow); }
+    else { const t=Math.min(speed/dist,1); px+=dx*t; py+=dy*t; }
+  }
+
+  drawMaze(); drawSlowOverlay(); drawPlayer();
+  if(msgTimer>0){ msgTimer--; if(msgTimer===0) document.getElementById('status-msg').textContent=''; }
+}
+
+function initGame(){
+  gridCol=1; gridRow=1;
+  px=1*CELL+CELL/2; py=1*CELL+CELL/2; tx=px; ty=py;
+  targetCol=1; targetRow=1; moving=false; gameOver=false;
+  hitCount=0; dangerCount=0; safeCount=0;
+  shakeMag=0; shakeX=0; shakeY=0; impactFlash=0;
+  slowTimer=0; msgTimer=0; pulseFrame=0;
+  document.getElementById('win-overlay').style.display='none';
+  document.getElementById('status-msg').textContent='';
+  updateHUD();
+  if(frameId) cancelAnimationFrame(frameId);
+  frameId=requestAnimationFrame(gameLoop);
+}
+
+window.initGame=initGame;
+canvas.addEventListener('click',()=>canvas.focus());
+initGame();
+canvas.focus();
+</script>
+</body>
+</html>
